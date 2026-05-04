@@ -26,7 +26,7 @@ import numpy as np
 from scipy.stats import norm
 from scipy.spatial.distance import euclidean
 from shared.utils import Logger
-from crp import Cluster, Process, plot_generated, StepTracker
+from crp import Cluster, Process, plot_generated, StepTracker, plot_cluster_sizes
 
 
 class InferredCluster(Cluster):
@@ -160,10 +160,11 @@ def main():
             if i % args.freq == 0:
                 print (f'Step {i} of {args.N}')
 
-        fig = figure(figsize=(8, 8))
-        tracker.plot(ax=fig.add_subplot(2, 1, 1))
+        fig = figure(figsize=(12, 12))
+        plot_cluster_sizes(clusterer.get_clusters(), ax=fig.add_subplot(2, 2, 1))
+        tracker.plot(ax=fig.add_subplot(2, 2, 2))
         plot_generated(z, clusterer.get_clusters(), 
-                       dimensionality=d, ax=fig.add_subplot(2, 1, 2),title='Clustered Data')
+                       dimensionality=d, ax=fig.add_subplot(2, 2, 3),title='Clustered Data')
        
         fig.tight_layout(pad=3, h_pad=4)
         fig.savefig((Path(args.figs) / args.plotfile).with_suffix('.png'))        
