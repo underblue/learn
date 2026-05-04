@@ -26,7 +26,7 @@ import numpy as np
 from scipy.stats import norm
 from scipy.spatial.distance import euclidean
 from shared.utils import Logger
-from crp import Cluster, Process, plot_generated
+from crp import Cluster, Process, plot_generated, StepTracker
 
 
 class InferredCluster(Cluster):
@@ -78,22 +78,18 @@ class Clusterer(Process):
         p = self.get_posteriors(priors, likelihoods)
         cluster_index = self.rng.choice(len(self.clusters) + 1, p=p)
         Logger.get_instance().log(f'zindex={z_index},cluster={cluster_index}')
+        
         # Have we seen this point before?
 
         index_of_existing_cluster = self.zindices[z_index]
 
         # Easiest case is where the point is already in the correct cluster: we have nothing to do
-        if index_of_existing_cluster == cluster_index:
-            return
+        if index_of_existing_cluster == cluster_index:  return
 
         # Now deal with the case where the point is in some other cluster
         if index_of_existing_cluster >= 0:
             existing_cluster = self.clusters[index_of_existing_cluster]
-            try:
-                existing_cluster.remove_point(z_index,z_chosen)
-            except ValueError as error:                          #FIXME
-                Logger.get_instance().log(error)
-            Logger.get_instance().log(f'Cluster {index_of_existing_cluster}, len={len(existing_cluster)}')
+            existing_cluster.remove_point(z_index,z_chosen)
 
         if cluster_index == len(self.clusters):
             self.clusters.append(InferredCluster(d=self.d, rng=self.rng))
@@ -124,16 +120,17 @@ def parse_args():
     data = './data'
     N = 1000
     freq = 100
+    logfiles = './logfiles'
     
     parser.add_argument('input', help='Data file')
-    parser.add_argument('--logfiles', default='./logfiles', help='Location of log files')
+    parser.add_argument('--logfiles', default=logfiles, help='Location of log files [{logfiles}]')
     parser.add_argument('--show', default=False, action='store_true', help='Controls whether plot will be displayed')
     parser.add_argument('--figs', default=figs, help=f'Location for storing plot files [{figs}]')
     parser.add_argument('--seed', default=None, type=int, help='Used to initialize random number generator')
     parser.add_argument('--data', default=data, help=f'Location of data files [{data}]')
     parser.add_argument('--N', type=int, default=N, help=f'Number of iterations [{N}]')
-    parser.add_argument('--freq', type=int, default=100, help=f'Used to report progress [{freq}]')
-    parser.add_argument('--alpha', default=alpha, type=float, help=f'Controls probabilty of creating a new cluster [{alpha}]')
+    parser.add_argument('--freq', type=int, default=freq, help=f'Used to report progress [{freq}]')
+    parser.add_argument('--alpha', default=alpha, type=float, help=f'Controls probability of creating a new cluster [{alpha}]')
     parser.add_argument('--plotfile', default=plotfile, help=f'Name of plotfile [{plotfile}]')
     return parser.parse_args()
 
@@ -154,16 +151,20 @@ def main():
         n, d = z.shape
         print(f'Loaded {n} Points, dimension={d} from {input_file}')
         clusterer = Clusterer(z, n, d, rng=rng, alpha=args.alpha)
+        tracker = StepTracker(args.N,clusterer.clusters)
         clusterer.start()
+        tracker.step(0)
         for i in range(1, args.N):
             clusterer.step()
+            tracker.step(i)
             if i % args.freq == 0:
                 print (f'Step {i} of {args.N}')
 
         fig = figure(figsize=(8, 8))
+        tracker.plot(ax=fig.add_subplot(2, 1, 1))
         plot_generated(z, clusterer.get_clusters(), 
-                       dimensionality=d, ax=fig.add_subplot(1, 1, 1),title='Clustered Data')
-        
+                       dimensionality=d, ax=fig.add_subplot(2, 1, 2),title='Clustered Data')
+       
         fig.tight_layout(pad=3, h_pad=4)
         fig.savefig((Path(args.figs) / args.plotfile).with_suffix('.png'))        
 
@@ -174,7 +175,6 @@ def main():
 
     if args.show:
         show()
-
 
 if __name__ == '__main__':
     main()
