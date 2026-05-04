@@ -156,17 +156,6 @@ def plot_cluster_sizes(tables, ax):
     ax.set_title(f'Cluster sizes')
     ax.legend(title='Clusters', ncols=int(np.sqrt(len(tables))))
 
-
-def plot_cluster_formation(steps, step_colours, ax):
-    '''
-    Show evolution of clusters by displaying the points where new clusters emerge
-    '''
-    ax.scatter(range(len(steps)), steps, c=step_colours, s=5)
-    ax.set_xlabel('Number of points')
-    ax.set_ylabel('Number of Clusters')
-    ax.set_title('Formation of new Clusters')
-
-
 def plot_generated(z, tables, dimensionality=2, title='Generated data', ax=None):
     '''
     Plot the actual data points within their clusters
@@ -198,7 +187,28 @@ def plot_generated(z, tables, dimensionality=2, title='Generated data', ax=None)
                 ax.set_ylabel('Y')
                 ax.set_zlabel('Z')
 
-
+class StepTracker:
+    '''
+    This class is used to keep track of the growth list of clusters
+    '''
+    def __init__(self,N,tables):
+        self.steps = np.zeros((N))
+        self.colours = []
+        self.tables = tables
+        
+    def step(self,i):
+        self.steps[i] = len(self.tables)
+        self.colours.append(self.tables[-1].colour)
+        
+    def plot(self,ax=None):
+        '''
+        Show evolution of clusters by displaying the points where new clusters emerge
+        '''
+        ax.scatter(range(len(self.steps)), self.steps, c=self.colours, s=5)
+        ax.set_xlabel('Number of points')
+        ax.set_ylabel('Number of Clusters')
+        ax.set_title('Formation of new Clusters')    
+        
 def main():
     rc('font', **{'family': 'serif',
                   'serif': ['Palatino'],
@@ -213,15 +223,14 @@ def main():
     Table.mu0 = [0] * args.dimensionality if args.mu == None else args.mu
     Table.sigma0 = args.sigma0
     tables = []
-    steps = np.zeros((args.N))
-    step_colours = []
+    tracker = StepTracker(args.N,tables)
+ 
     process = DataGenerator(alpha=args.alpha, rng=rng)
     for i in range(args.N):
         index = process.get_index(tables, sigma=args.sigma1)
         tables[index].append(i)
         z[i] = tables[index].get_sample()
-        steps[i] = len(tables)
-        step_colours.append(tables[-1].colour)
+        tracker.step(i)
 
     output_file = (Path(args.data) / args.out).with_suffix('.npz')
     np.savez(output_file, z=z)
@@ -235,7 +244,7 @@ def main():
     )
 
     plot_cluster_sizes(tables, ax=fig.add_subplot(2, 2, 1))
-    plot_cluster_formation(steps, step_colours, ax=fig.add_subplot(2, 2, 2))
+    tracker.plot(ax=fig.add_subplot(2, 2, 2))
     plot_generated(z, tables, args.dimensionality,
                    ax=fig.add_subplot(2, 2, 3,
                                       projection=get_projection(dimensionality=args.dimensionality)))
