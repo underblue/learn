@@ -32,7 +32,12 @@ from shared.utils import generate_xkcd_colours
 
 
 class Cluster(ABC):
+    '''
+    This class represents a cluster of points
+    '''
     colours = generate_xkcd_colours()
+    
+    UNASSIGNED = -1
 
     def __init__(self, rng=np.random.default_rng()):
         self.indices = []
