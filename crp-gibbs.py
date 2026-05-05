@@ -40,17 +40,29 @@ class InferredCluster(Cluster):
 
     def add_point(self, z_index, point):
         super().append(z_index)
-        self._adjust(point)
+        self._adjust_centroid(point)
 
     def remove_point(self, z_index, point):
         self.indices.remove(z_index)
-        self._adjust(-point)
+        self._adjust_centroid(-point)
 
-    def _adjust(self, point):
+    def _adjust_centroid(self, point):
         self.sum_points += point
 
 
 class Clusterer(Process):
+    '''
+    This class clusters data 
+    
+    Attributes:
+        z                The points to be clustered
+        n                Number of points
+        d                Number of dimensions for points
+        clusters         A list of clusters that have been found (some may be have become emptied during processing)
+        sigma            Assumed value fo standard deviation          
+        zindices         Cluster assigned to each point
+        empty_clusters   A list of clusters that have become emptied during processing
+    '''
     def __init__(self, z, n, d, rng=np.random.default_rng(), alpha=4.0,sigma = 0.5):
         super().__init__(alpha=alpha, rng=rng)
         self.z = z
@@ -58,43 +70,54 @@ class Clusterer(Process):
         self.d = d
         self.clusters = []
         self.sigma = sigma              #FIXME
-        self.zindices = -1 * np.ones((n), dtype=int)
-
+        self.zindices = Cluster.UNASSIGNED * np.ones((n), dtype=int)
+        self.empty_clusters = []
+        
     def get_clusters(self):
         return self.clusters
 
     def start(self):
-        index = self.rng.choice(self.n)
+        z_index = self.rng.choice(self.n)
+        z_chosen = self.z[z_index]
         cluster = InferredCluster(d=self.d, rng=self.rng)
         self.clusters.append(cluster)
-        cluster.add_point(index, self.z[index])
-        self.zindices[index] = 0  # The cluster
+        cluster.add_point(z_index, z_chosen)
+        self.zindices[z_index] = 0  # The cluster
 
     def step(self):
+        '''
+        Choose one point at random and place i in a cluster
+        '''
         z_index = self.rng.choice(self.n)
         z_chosen = self.z[z_index]
         priors = self.create_probabilities(self.clusters)
         likelihoods = self.get_likelihoods(z_chosen, len(priors))
-        p = self.get_posteriors(priors, likelihoods)
-        cluster_index = self.rng.choice(len(self.clusters) + 1, p=p)
-        Logger.get_instance().log(f'zindex={z_index},cluster={cluster_index}')
+        cluster_index = self.rng.choice(len(self.clusters) + 1,
+                                        p=self.get_posteriors(priors, likelihoods))
+        Logger.get_instance().log(f'About to place point zindex={z_index},in cluster={cluster_index}')
         
         # Have we seen this point before?
 
         index_of_existing_cluster = self.zindices[z_index]
 
-        # Easiest case is where the point is already in the correct cluster: we have nothing to do
+        # If point is already in the correct cluster we have nothing to do
         if index_of_existing_cluster == cluster_index:  return
 
         # Now deal with the case where the point is in some other cluster
-        if index_of_existing_cluster >= 0:
+        if index_of_existing_cluster > Cluster.UNASSIGNED:
             existing_cluster = self.clusters[index_of_existing_cluster]
             existing_cluster.remove_point(z_index,z_chosen)
+            if len(existing_cluster) == 0:
+                self.empty_clusters.append(existing_cluster)
 
         if cluster_index == len(self.clusters):
-            self.clusters.append(InferredCluster(d=self.d, rng=self.rng))
+            try:
+                self.clusters.append(self.empty_clusters.pop())
+            except IndexError:
+                self.clusters.append(InferredCluster(d=self.d, rng=self.rng))
             
         self.clusters[cluster_index].add_point(z_index,z_chosen)
+        self.zindices[z_index] = cluster_index
 
     def get_posteriors(self, priors, likelihoods):
         product = priors * likelihoods
@@ -103,11 +126,10 @@ class Clusterer(Process):
     def get_likelihoods(self, z_chosen, m):
         likelihoods = np.ones(m)
         for i, cluster in enumerate(self.clusters):
-            try:
+            if len(cluster) > 0:  # FIXME #134
                 distance = euclidean(z_chosen, cluster.get_centroid())
                 likelihoods[i] = norm.pdf(distance, scale=self.sigma)
-            except ValueError as error:                                              # FIXME
-                Logger.get_instance().log(error)
+            else:
                 likelihoods[i] = 0
         return likelihoods
 
