@@ -148,7 +148,7 @@ def get_projection(dimensionality=1):
     return '3d' if dimensionality == 3 else None
 
 
-def plot_cluster_sizes(tables, ax):
+def plot_cluster_sizes(tables, ax=None,show_legend=True):
     '''
     Show the number of points in each cluster. This plot also serves as a key
     for the other plots, as it relates colours to tables.
@@ -159,7 +159,8 @@ def plot_cluster_sizes(tables, ax):
     ax.set_xlabel('Tables')
     ax.set_ylabel('Number')
     ax.set_title(f'Cluster sizes')
-    ax.legend(title='Clusters', ncols=int(np.sqrt(len(tables))))
+    if show_legend:
+        ax.legend(title='Clusters', ncols=int(np.sqrt(len(tables))))
 
 def plot_generated(z, tables, dimensionality=2, title='Generated data', ax=None):
     '''

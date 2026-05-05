@@ -58,7 +58,7 @@ class Clusterer(Process):
         z                The points to be clustered
         n                Number of points
         d                Number of dimensions for points
-        clusters         A list of clusters that have been found (some may be have become emptied during processing)
+        clusters         List of clusters that have been found (some may have become emptied during processing)
         sigma            Assumed value fo standard deviation          
         zindices         Cluster assigned to each point
         empty_clusters   A list of clusters that have become emptied during processing
@@ -94,30 +94,32 @@ class Clusterer(Process):
         likelihoods = self.get_likelihoods(z_chosen, len(priors))
         cluster_index = self.rng.choice(len(self.clusters) + 1,
                                         p=self.get_posteriors(priors, likelihoods))
-        Logger.get_instance().log(f'About to place point zindex={z_index},in cluster={cluster_index}')
-        
-        # Have we seen this point before?
-
+ 
         index_of_existing_cluster = self.zindices[z_index]
 
         # If point is already in the correct cluster we have nothing to do
         if index_of_existing_cluster == cluster_index:  return
+        
+        Logger.get_instance().log(f'About to place point zindex={z_index},in cluster={cluster_index}')
 
         # Now deal with the case where the point is in some other cluster
         if index_of_existing_cluster > Cluster.UNASSIGNED:
+            Logger.get_instance().log(f'Need to remove point {z_index} from existing cluster ={index_of_existing_cluster}')
             existing_cluster = self.clusters[index_of_existing_cluster]
             existing_cluster.remove_point(z_index,z_chosen)
             if len(existing_cluster) == 0:
-                self.empty_clusters.append(existing_cluster)
+                Logger.get_instance().log(f'Cluster {index_of_existing_cluster} is empty')
+                self.empty_clusters.append(index_of_existing_cluster)
 
         if cluster_index == len(self.clusters):
             try:
-                self.clusters.append(self.empty_clusters.pop())
+                cluster_index = self.empty_clusters.pop()
             except IndexError:
                 self.clusters.append(InferredCluster(d=self.d, rng=self.rng))
             
         self.clusters[cluster_index].add_point(z_index,z_chosen)
         self.zindices[z_index] = cluster_index
+        Logger.get_instance().log(f'Count={sum(len(cluster) for cluster in self.clusters)}')
 
     def get_posteriors(self, priors, likelihoods):
         product = priors * likelihoods
@@ -183,7 +185,7 @@ def main():
                 print (f'Step {i} of {args.N}')
 
         fig = figure(figsize=(12, 12))
-        plot_cluster_sizes(clusterer.get_clusters(), ax=fig.add_subplot(2, 2, 1))
+        plot_cluster_sizes(clusterer.get_clusters(), ax=fig.add_subplot(2, 2, 1),show_legend=False)
         tracker.plot(ax=fig.add_subplot(2, 2, 2))
         plot_generated(z, clusterer.get_clusters(), 
                        dimensionality=d, ax=fig.add_subplot(2, 2, 3),title='Clustered Data')
