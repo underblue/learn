@@ -104,6 +104,9 @@ class Clusterer(Process):
     def step(self):
         '''
         Choose one point at random and place it in a cluster
+        
+        Returns:
+            An indication of whether an assignment was changed
         '''
         z_index = self.rng.choice(self.n)
         z_chosen = self.z[z_index]
@@ -115,7 +118,7 @@ class Clusterer(Process):
         index_of_existing_cluster = self.zindices[z_index]
 
         # If point is already in the correct cluster we have nothing to do
-        if index_of_existing_cluster == cluster_index:  return
+        if index_of_existing_cluster == cluster_index:  return False
         
         Logger.get_instance().log(f'About to place point zindex={z_index},in cluster={cluster_index}')
 
@@ -142,6 +145,7 @@ class Clusterer(Process):
         self.clusters[cluster_index].add_point(z_index,z_chosen)
         self.zindices[z_index] = cluster_index
         Logger.get_instance().log(f'Count={sum(len(cluster) for cluster in self.clusters)}')
+        return True
 
     def get_posteriors(self, priors, likelihoods):
         '''
@@ -194,7 +198,15 @@ def parse_args():
     parser.add_argument('--sigma', default=sigma, type=float, help=f'Standard deviation [{sigma}]')
     return parser.parse_args()
 
-
+def plot_changes(report_points,changes,ax=None):
+    '''
+    Plot progress towards convergence
+    '''
+    ax.plot(report_points,changes)
+    ax.set_xlabel('Step')
+    ax.set_ylabel('Rate of Change')
+    ax.set_title('Changes to allocation to chusters')
+    
 def main():
     rc('font', **{'family': 'serif',
                   'serif': ['Palatino'],
@@ -213,12 +225,19 @@ def main():
         clusterer = Clusterer(z, n, d, rng=rng, alpha=args.alpha,sigma=args.sigma)
         tracker = StepTracker(args.N,clusterer.clusters)
         clusterer.start()
+        change_count = 1
         tracker.step(0)
+        changes = []
+        report_points= []
         for i in range(1, args.N):
-            clusterer.step()
+            if clusterer.step():
+                change_count += 1
             tracker.step(i)
             if i % args.freq == 0:
-                print (f'Step {i} of {args.N}')
+                print (f'Step {i} of {args.N},changes = {change_count}, {change_count/args.freq}')
+                report_points.append(i)
+                changes.append(change_count/args.freq)
+                change_count = 0
 
         fig = figure(figsize=(12, 12))
         fig.suptitle(
@@ -230,6 +249,8 @@ def main():
         plot_generated(z, clusterer.get_clusters(), 
                        dimensionality=d, ax=fig.add_subplot(2, 2, 3),title='Clustered Data')
        
+        plot_changes(report_points,changes,ax=fig.add_subplot(2, 2, 4))
+ 
         fig.tight_layout(pad=3, h_pad=4)
         fig.savefig((Path(args.figs) / args.plotfile).with_suffix('.png'))        
 
