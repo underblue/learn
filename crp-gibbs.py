@@ -30,19 +30,33 @@ from crp import Cluster, Process, plot_generated, StepTracker, plot_cluster_size
 
 
 class InferredCluster(Cluster):
-
+    '''
+    This class represents a cluster that has been inferred from data
+    
+    Attributes:
+        sum_points   Used to calculate centroid
+    '''
     def __init__(self, d=2, rng=np.random.default_rng()):
         super().__init__(rng=rng)
         self.sum_points = np.zeros((d))
         
     def get_centroid(self):
+        '''
+        Establish centroid for points
+        '''
         return self.sum_points / len(self)
 
     def add_point(self, z_index, point):
+        '''
+        Add point to cluster and adjust centroid
+        '''
         super().append(z_index)
         self._adjust_centroid(point)
 
     def remove_point(self, z_index, point):
+        '''
+        Remove point from cluster and adjust centroid
+        '''
         self.indices.remove(z_index)
         self._adjust_centroid(-point)
 

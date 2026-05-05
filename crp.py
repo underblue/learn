@@ -34,10 +34,14 @@ from shared.utils import generate_xkcd_colours
 class Cluster(ABC):
     '''
     This class represents a cluster of points
+    
+    Attributes:
+        indices      The points in cluster, represented by their indices in the data
+        colour       Colour for displaying points in cluster
     '''
     colours = generate_xkcd_colours()
     
-    UNASSIGNED = -1
+    UNASSIGNED = -1   # Used when a point has not been assigned to a cluster
 
     def __init__(self, rng=np.random.default_rng()):
         self.indices = []
@@ -48,12 +52,19 @@ class Cluster(ABC):
         return len(self.indices)
 
     def append(self, index):
+        '''
+        Use to add a point to a cluster.
+        
+        Parameters:
+            index  Point to be added, represented by its index in the data
+        '''
         self.indices.append(index)
 
 
 class Table(Cluster):
     '''
-    This class represents a Table/Cluster, with a positive number of points
+    This class represents a Table/Cluster, with a positive number of points.
+    It serves to generate data points
     '''
     mu0 = 0
     sigma0 = 1
@@ -63,13 +74,20 @@ class Table(Cluster):
         self.mu = rng.normal(loc=Table.mu0, scale=Table.sigma0)
         self.sigma = sigma
 
-    def get_sample(self):
+    def create_sample(self):
+        '''
+        Create sample data
+        '''
         return self.rng.normal(loc=self.mu, scale=self.sigma)
 
 
 class Process(ABC):
     '''
-    This class is used to generate data 
+    This class is the parent for those used to generate and cluster data
+    
+    Attributes:
+        alpha
+        rng
     '''
 
     def __init__(self, alpha=1.0, rng=np.random.default_rng()):
@@ -94,7 +112,9 @@ class Process(ABC):
 
 
 class DataGenerator(Process):
-
+    '''
+    This class is used to create data
+    '''
     def __init__(self, alpha=1.0, rng=np.random.default_rng()):
         super().__init__(alpha, rng)
 
@@ -111,7 +131,36 @@ class DataGenerator(Process):
             tables.append(Table(sigma=sigma, rng=self.rng))
         return index
 
-
+class StepTracker:
+    '''
+    This class is used to keep track of the growth of the list of clusters
+    
+    Parameters:
+        steps
+        colours
+        tables
+    '''
+    def __init__(self,N,tables):
+        self.steps = np.zeros((N))
+        self.colours = []
+        self.tables = tables
+        
+    def step(self,i):
+        '''
+        Used each step to record number of clusters
+        '''
+        self.steps[i] = len(self.tables)
+        self.colours.append(self.tables[-1].colour)
+        
+    def plot(self,ax=None):
+        '''
+        Show evolution of clusters by displaying the points where new clusters emerge
+        '''
+        ax.scatter(range(len(self.steps)), self.steps, c=self.colours, s=5)
+        ax.set_xlabel('Number of points')
+        ax.set_ylabel('Number of Clusters')
+        ax.set_title('Formation of new Clusters')  
+        
 def parse_args():
     parser = ArgumentParser(description=__doc__)
     figs = './figs'
@@ -193,27 +242,7 @@ def plot_generated(z, tables, dimensionality=2, title='Generated data', ax=None)
                 ax.set_ylabel('Y')
                 ax.set_zlabel('Z')
 
-class StepTracker:
-    '''
-    This class is used to keep track of the growth list of clusters
-    '''
-    def __init__(self,N,tables):
-        self.steps = np.zeros((N))
-        self.colours = []
-        self.tables = tables
-        
-    def step(self,i):
-        self.steps[i] = len(self.tables)
-        self.colours.append(self.tables[-1].colour)
-        
-    def plot(self,ax=None):
-        '''
-        Show evolution of clusters by displaying the points where new clusters emerge
-        '''
-        ax.scatter(range(len(self.steps)), self.steps, c=self.colours, s=5)
-        ax.set_xlabel('Number of points')
-        ax.set_ylabel('Number of Clusters')
-        ax.set_title('Formation of new Clusters')    
+  
         
 def main():
     rc('font', **{'family': 'serif',
@@ -235,7 +264,7 @@ def main():
     for i in range(args.N):
         index = process.get_index(tables, sigma=args.sigma1)
         tables[index].append(i)
-        z[i] = tables[index].get_sample()
+        z[i] = tables[index].create_sample()
         tracker.step(i)
 
     output_file = (Path(args.data) / args.out).with_suffix('.npz')
