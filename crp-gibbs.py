@@ -69,7 +69,7 @@ class Clusterer(Process):
         self.n = n
         self.d = d
         self.clusters = []
-        self.sigma = sigma              #FIXME
+        self.sigma = sigma
         self.zindices = Cluster.UNASSIGNED * np.ones((n), dtype=int)
         self.empty_clusters = []
         
@@ -77,16 +77,19 @@ class Clusterer(Process):
         return self.clusters
 
     def start(self):
+        '''
+        At the start of the run, place first poinbt in a new cluster
+        '''
         z_index = self.rng.choice(self.n)
         z_chosen = self.z[z_index]
         cluster = InferredCluster(d=self.d, rng=self.rng)
         self.clusters.append(cluster)
         cluster.add_point(z_index, z_chosen)
-        self.zindices[z_index] = 0  # The cluster
+        self.zindices[z_index] = 0  # The point is in the first cluster
 
     def step(self):
         '''
-        Choose one point at random and place i in a cluster
+        Choose one point at random and place it in a cluster
         '''
         z_index = self.rng.choice(self.n)
         z_chosen = self.z[z_index]
@@ -103,6 +106,7 @@ class Clusterer(Process):
         Logger.get_instance().log(f'About to place point zindex={z_index},in cluster={cluster_index}')
 
         # Now deal with the case where the point is in some other cluster
+        
         if index_of_existing_cluster > Cluster.UNASSIGNED:
             Logger.get_instance().log(f'Need to remove point {z_index} from existing cluster ={index_of_existing_cluster}')
             existing_cluster = self.clusters[index_of_existing_cluster]
@@ -110,28 +114,44 @@ class Clusterer(Process):
             if len(existing_cluster) == 0:
                 Logger.get_instance().log(f'Cluster {index_of_existing_cluster} is empty')
                 self.empty_clusters.append(index_of_existing_cluster)
-
-        if cluster_index == len(self.clusters):
+                
+        # If a fresh cluster is needed, first try to recycle an empty one
+        
+        if cluster_index == len(self.clusters):  
             try:
                 cluster_index = self.empty_clusters.pop()
             except IndexError:
                 self.clusters.append(InferredCluster(d=self.d, rng=self.rng))
-            
+        
+        # Add point to cluster
+        
         self.clusters[cluster_index].add_point(z_index,z_chosen)
         self.zindices[z_index] = cluster_index
         Logger.get_instance().log(f'Count={sum(len(cluster) for cluster in self.clusters)}')
 
     def get_posteriors(self, priors, likelihoods):
+        '''
+        Calculate posteriors using Bayes' Theorem: the normalized product of likelihood and priors.
+        '''
         product = priors * likelihoods
         return product / sum(product)
 
     def get_likelihoods(self, z_chosen, m):
+        '''
+        Calculate likelihood that chosen point is in each existing cluster or in a new one.
+        
+        Parameters:
+            z_chosen
+            m          Length of array that is to be returned. It is equal to the
+                       number of exisitng clusters plus 1, to allow for the possibility
+                       that a new cluster will be needed.
+        '''
         likelihoods = np.ones(m)
         for i, cluster in enumerate(self.clusters):
-            if len(cluster) > 0:  # FIXME #134
+            if len(cluster) > 0:    # Existing non-empty cluster
                 distance = euclidean(z_chosen, cluster.get_centroid())
                 likelihoods[i] = norm.pdf(distance, scale=self.sigma)
-            else:
+            else:                   # Empty cluster
                 likelihoods[i] = 0
         return likelihoods
 
@@ -145,6 +165,7 @@ def parse_args():
     N = 1000
     freq = 100
     logfiles = './logfiles'
+    sigma = 0.5
     
     parser.add_argument('input', help='Data file')
     parser.add_argument('--logfiles', default=logfiles, help='Location of log files [{logfiles}]')
@@ -156,6 +177,7 @@ def parse_args():
     parser.add_argument('--freq', type=int, default=freq, help=f'Used to report progress [{freq}]')
     parser.add_argument('--alpha', default=alpha, type=float, help=f'Controls probability of creating a new cluster [{alpha}]')
     parser.add_argument('--plotfile', default=plotfile, help=f'Name of plotfile [{plotfile}]')
+    parser.add_argument('--sigma', default=sigma, type=float, help=f'Standard deviation [{sigma}]')
     return parser.parse_args()
 
 
@@ -174,7 +196,7 @@ def main():
         z = data['z']
         n, d = z.shape
         print(f'Loaded {n} Points, dimension={d} from {input_file}')
-        clusterer = Clusterer(z, n, d, rng=rng, alpha=args.alpha)
+        clusterer = Clusterer(z, n, d, rng=rng, alpha=args.alpha,sigma=args.sigma)
         tracker = StepTracker(args.N,clusterer.clusters)
         clusterer.start()
         tracker.step(0)
@@ -185,6 +207,10 @@ def main():
                 print (f'Step {i} of {args.N}')
 
         fig = figure(figsize=(12, 12))
+        fig.suptitle(
+            r'$\alpha=$' + f'{args.alpha}, ' +
+            r'$\sigma=$' + f'{args.sigma} '
+        )        
         plot_cluster_sizes(clusterer.get_clusters(), ax=fig.add_subplot(2, 2, 1),show_legend=False)
         tracker.plot(ax=fig.add_subplot(2, 2, 2))
         plot_generated(z, clusterer.get_clusters(), 
