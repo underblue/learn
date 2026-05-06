@@ -126,16 +126,16 @@ class Clusterer(Process):
         # If point is already in the correct cluster we have nothing to do
         if index_of_existing_cluster == cluster_index:  return False
         
-        Logger.get_instance().log(f'About to place point zindex={z_index},in cluster={cluster_index}')
+        Logger.get_instance().log(f'About to place point zindex={z_index},in cluster={cluster_index}',level=Logger.DEBUG)
 
         # Now deal with the case where the point is in some other cluster
         
         if index_of_existing_cluster > Cluster.UNASSIGNED:
-            Logger.get_instance().log(f'Need to remove point {z_index} from existing cluster ={index_of_existing_cluster}')
+            Logger.get_instance().log(f'Need to remove point {z_index} from existing cluster ={index_of_existing_cluster}',level=Logger.DEBUG)
             existing_cluster = self.clusters[index_of_existing_cluster]
             existing_cluster.remove_point(z_index,z_chosen)
             if len(existing_cluster) == 0:
-                Logger.get_instance().log(f'Cluster {index_of_existing_cluster} is empty')
+                Logger.get_instance().log(f'Cluster {index_of_existing_cluster} is empty',level=Logger.DEBUG)
                 self.empty.append(index_of_existing_cluster)
                 
         # If a fresh cluster is needed, first try to recycle an empty one
@@ -150,7 +150,7 @@ class Clusterer(Process):
         
         self.clusters[cluster_index].add_point(z_index,z_chosen)
         self.zindices[z_index] = cluster_index
-        Logger.get_instance().log(f'Count={sum(len(cluster) for cluster in self.clusters)}')
+        Logger.get_instance().log(f'Count={sum(len(cluster) for cluster in self.clusters)}',level=Logger.DEBUG)
         return True
 
     def get_posteriors(self, priors, likelihoods):
@@ -251,12 +251,12 @@ def main():
     start = time()
     args = parse_args()
     rng = np.random.default_rng(args.seed)
-    with Logger(Path(__file__).stem, path=args.logfiles, level=Logger.WARNING) as logger:
+    with Logger(Path(__file__).stem, path=args.logfiles, level=Logger.INFO) as logger:
         input_file = (Path(args.data) / args.input).with_suffix('.npz')
         data = np.load(input_file)
         z = data['z']
         n, d = z.shape
-        print(f'Loaded {n:,} Points, dimension={d} from {input_file}')
+        Logger.get_instance().log(f'Loaded {n:,} Points, dimension={d} from {input_file}')
         clusterer = Clusterer(z, n, d, rng=rng, alpha=args.alpha,sigma=args.sigma)
         tracker = ClusteringStepTracker(args.N,clusterer.clusters,args.freq)
         clusterer.start()
@@ -265,7 +265,7 @@ def main():
             if clusterer.step(): tracker.increment_count()
             tracker.step(i)
             if i % args.freq == 0:
-                print (f'Step {i:,} of {args.N:,}: changes = {tracker.change_count}')
+                Logger.get_instance().log(f'Step {i:,} of {args.N:,}: changes = {tracker.change_count}')
                 tracker.record_changes(i)
 
         fig = figure(figsize=(12, 12))
@@ -281,10 +281,10 @@ def main():
         fig.tight_layout(pad=3, h_pad=4)
         fig.savefig((Path(args.figs) / args.plotfile).with_suffix('.png'))        
 
-    elapsed = time() - start
-    minutes = int(elapsed / 60)
-    seconds = elapsed - 60 * minutes
-    print(f'Elapsed Time {minutes} m {seconds:.2f} s')
+        elapsed = time() - start
+        minutes = int(elapsed / 60)
+        seconds = elapsed - 60 * minutes
+        Logger.get_instance().log(f'Elapsed Time {minutes} m {seconds:.2f} s')
 
     if args.show:
         show()
