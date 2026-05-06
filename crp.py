@@ -136,30 +136,32 @@ class StepTracker:
     This class is used to keep track of the growth of the list of clusters
     
     Parameters:
-        steps
-        colours
-        tables
+        table_counts   Number of tables at each point where we sample
+        colours        Records colour associated with latest table
+        tables         List of all tables
+        last_step      Last step number (useful if we stop processing part way through)
     '''
     def __init__(self,N,tables):
-        self.steps = np.zeros((N))
+        self.table_counts = np.zeros((N))
         self.colours = []
         self.tables = tables
+        self.last_step = 0
  
-        
     def step(self,i):
         '''
         Used each step to record number of clusters
         '''
-        self.steps[i] = len(self.tables)
-        self.colours.append(self.tables[-1].colour)  
+        self.table_counts[i] = len(self.tables)
+        self.colours.append(self.tables[-1].colour)
+        self.last_step = i
         
     def plot(self,ax=None):
         '''
         Show evolution of clusters by displaying the points where new clusters emerge
         '''
-        ax.scatter(range(len(self.steps)), self.steps, c=self.colours, s=5)
+        ax.scatter(range(self.last_step+1), self.table_counts[:self.last_step+1], c=self.colours, s=5)
         ax.set_xlabel('Number of iterations')
-        xticks = np.linspace(0,len(self.steps),num=8,dtype=int)
+        xticks = np.linspace(0,self.last_step,num=8,dtype=int)
         xlabels = [f'{x:,}' for x in xticks]
         ax.set_xticks(xticks, labels=xlabels)        
         ax.set_ylabel('Number of Clusters')

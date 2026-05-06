@@ -25,7 +25,7 @@ from matplotlib import rc
 import numpy as np
 from scipy.stats import norm
 from scipy.spatial.distance import euclidean
-from shared.utils import Logger,get_moving_average
+from shared.utils import Logger,get_moving_average,user_has_requested_stop
 from crp import Cluster, Process, plot_generated, StepTracker, plot_cluster_sizes
 
 
@@ -267,12 +267,15 @@ def main():
             if i % args.freq == 0:
                 Logger.get_instance().log(f'Step {i:,} of {args.N:,}: changes = {tracker.change_count}')
                 tracker.record_changes(i)
+            if user_has_requested_stop():
+                break
 
         fig = figure(figsize=(12, 12))
         fig.suptitle(
             r'$\alpha=$' + f'{args.alpha}, ' +
             r'$\sigma=$' + f'{args.sigma} '
-        )        
+        )
+        
         plot_cluster_sizes(clusterer.get_clusters(), ax=fig.add_subplot(2, 2, 1),show_legend=False)
         tracker.plot(ax=fig.add_subplot(2, 2, 2))
         plot_generated(z, clusterer.get_clusters(), 
