@@ -270,13 +270,18 @@ def parse_args():
     return parser.parse_args()
 
 def plot_centroids(clusterer,m=6,generator=None,ax=None):
+    '''
+    Campare centroids with data read from generator crp.py
+    '''
     cluster_lengths = [len(cluster) for cluster in clusterer.get_clusters()]
     indices = np.argsort(cluster_lengths)[::-1]
     centroids = np.array([clusterer.get_clusters()[indices[i]].get_centroid() for i in range(m)])
-    sizes = np.array([len(clusterer.get_clusters()[indices[i]]) for i in range(m)])
-    ax.scatter(centroids[:,0],centroids[:,1],s=sizes,label=f'Centroids of largest {m} clusters')   
+    ax.scatter(centroids[:,0],centroids[:,1],marker='+',label=f'Centroids of largest {m} clusters')   
     ax.scatter(generator[:,0],generator[:,1],marker='X',label='Centroids from data generation')
     ax.legend()
+    ax.set_title('Comparison of centroids from original clusters with generated')
+    ax.set_xlabel('X')
+    ax.set_ylabel('Y')    
     
 def main():
     rc('font', **{'family': 'serif',
