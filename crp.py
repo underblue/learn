@@ -49,6 +49,9 @@ class Cluster(ABC):
         self.rng = rng
 
     def __len__(self):
+        '''
+        get number of points in cluster
+        '''
         return len(self.indices)
 
     def append(self, index):
@@ -104,11 +107,11 @@ class Process(ABC):
         Returns:
             An array of probabilities, one for each Table plus one for a new table
         '''
-        p = np.empty((len(tables) + 1))
+        Product = np.empty((len(tables) + 1))
         for j in range(len(tables)):
-            p[j] = len(tables[j])
-        p[-1] = self.alpha
-        return p / p.sum()
+            Product[j] = len(tables[j])
+        Product[-1] = self.alpha
+        return Product / Product.sum()
 
 
 class DataGenerator(Process):
@@ -272,9 +275,15 @@ def main():
         tables[index].append(i)
         z[i] = tables[index].create_sample()
         tracker.step(i)
-
+    
     output_file = (Path(args.data) / args.out).with_suffix('.npz')
-    np.savez(output_file, z=z)
+    np.savez(output_file,
+             z=z,
+             centroids=[table.mu for table in tables],
+             mu=args.mu,
+             sigma0=args.sigma0,
+             sigma1=args.sigma1,
+             alpha=args.alpha)
     print(f'Saved {args.N} points in {len(tables)} clusters to {output_file}')
 
     fig = figure(figsize=(16, 8))
