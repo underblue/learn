@@ -28,7 +28,32 @@ from scipy.spatial.distance import euclidean
 from shared.utils import Logger,get_moving_average,user_has_requested_stop
 from crp import Cluster, Process, plot_generated, StepTracker, plot_cluster_sizes
 
-
+class Dataset:
+    '''
+    This class encapsulates the inut data
+    
+    Attributes:
+        z
+        centroids
+        mu
+        sigma0
+        sigma1
+        alpha
+        n
+        d
+    '''
+    def __init__(self,data,input):
+        input_file = (Path(data) / input).with_suffix('.npz')
+        data = np.load(input_file,allow_pickle=True)
+        self.z = data['z']
+        self.centroids = data['centroids']
+        self.mu = data['mu']
+        self.sigma0 = data['sigma0']
+        self.sigma1 = data['sigma1']
+        self.alpha = data['alpha']
+        self.n,self.d = self.z.shape
+        Logger.get_instance().log(f'Loaded {self.n:,} Points, dimension={self.d} from {input_file}')        
+        
 class InferredCluster(Cluster):
     '''
     This class represents a cluster that has been inferred from data
@@ -251,13 +276,10 @@ def main():
     start = time()
     args = parse_args()
     rng = np.random.default_rng(args.seed)
-    with Logger(Path(__file__).stem, path=args.logfiles, level=Logger.INFO) as logger:
-        input_file = (Path(args.data) / args.input).with_suffix('.npz')
-        data = np.load(input_file)
-        z = data['z']
-        n, d = z.shape
-        Logger.get_instance().log(f'Loaded {n:,} Points, dimension={d} from {input_file}')
-        clusterer = Clusterer(z, n, d, rng=rng, alpha=args.alpha,sigma=args.sigma)
+    with Logger(Path(__file__).stem, path=args.logfiles, level=Logger.INFO) as logger:     
+        dataset = Dataset(args.data,args.input)
+        z = dataset.z
+        clusterer = Clusterer(z, dataset.n, dataset.d, rng=rng, alpha=args.alpha,sigma=args.sigma)
         tracker = ClusteringStepTracker(args.N,clusterer.clusters,args.freq)
         clusterer.start()
         tracker.step(0)
@@ -279,7 +301,7 @@ def main():
         plot_cluster_sizes(clusterer.get_clusters(), ax=fig.add_subplot(2, 2, 1),show_legend=False)
         tracker.plot(ax=fig.add_subplot(2, 2, 2))
         plot_generated(z, clusterer.get_clusters(), 
-                       dimensionality=d, ax=fig.add_subplot(2, 2, 3),title='Clustered Data')
+                       dimensionality=dataset.d, ax=fig.add_subplot(2, 2, 3),title='Clustered Data')
  
         fig.tight_layout(pad=3, h_pad=4)
         fig.savefig((Path(args.figs) / args.plotfile).with_suffix('.png'))        
