@@ -25,7 +25,7 @@ from matplotlib import rc
 import numpy as np
 from scipy.stats import norm
 from scipy.spatial.distance import euclidean
-from shared.utils import Logger
+from shared.utils import Logger,get_moving_average
 from crp import Cluster, Process, plot_generated, StepTracker, plot_cluster_sizes
 
 
@@ -35,6 +35,8 @@ class InferredCluster(Cluster):
     
     Attributes:
         sum_points   Used to calculate centroid
+        indices      The points in cluster, represented by their indices in the data
+        colour       Colour for displaying points in cluster
     '''
     def __init__(self, d=2, rng=np.random.default_rng()):
         super().__init__(rng=rng)
@@ -69,13 +71,14 @@ class Clusterer(Process):
     This class clusters data 
     
     Attributes:
-        z                The points to be clustered
-        n                Number of points
-        d                Number of dimensions for points
-        clusters         List of clusters that have been found (some may have become emptied during processing)
-        sigma            Assumed value fo standard deviation          
-        zindices         Cluster assigned to each point
-        empty_clusters   A list of clusters that have become emptied during processing
+        alpha       Controls probability of creating a new cluster 
+        z           The points to be clustered
+        n           Number of points
+        d           Number of dimensions for points
+        clusters    List of clusters that have been found (some may have become emptied during processing)
+        sigma       Assumed value fo standard deviation          
+        zindices    Cluster assigned to each point
+        empty       A list of clusters that have become emptied during processing
     '''
     def __init__(self, z, n, d, rng=np.random.default_rng(), alpha=4.0,sigma = 0.5):
         super().__init__(alpha=alpha, rng=rng)
@@ -85,9 +88,12 @@ class Clusterer(Process):
         self.clusters = []
         self.sigma = sigma
         self.zindices = Cluster.UNASSIGNED * np.ones((n), dtype=int)
-        self.empty_clusters = []
+        self.empty = []
         
     def get_clusters(self):
+        '''
+        Get list of clusters
+        '''
         return self.clusters
 
     def start(self):
@@ -130,13 +136,13 @@ class Clusterer(Process):
             existing_cluster.remove_point(z_index,z_chosen)
             if len(existing_cluster) == 0:
                 Logger.get_instance().log(f'Cluster {index_of_existing_cluster} is empty')
-                self.empty_clusters.append(index_of_existing_cluster)
+                self.empty.append(index_of_existing_cluster)
                 
         # If a fresh cluster is needed, first try to recycle an empty one
         
         if cluster_index == len(self.clusters):  
             try:
-                cluster_index = self.empty_clusters.pop()
+                cluster_index = self.empty.pop()
             except IndexError:
                 self.clusters.append(InferredCluster(d=self.d, rng=self.rng))
         
@@ -173,7 +179,45 @@ class Clusterer(Process):
                 likelihoods[i] = 0
         return likelihoods
 
-
+class ClusteringStepTracker(StepTracker):
+    '''
+    This class is used to record and plot progress towards convergence
+    '''
+    def __init__(self,N,tables,freq):
+        super().__init__(N,tables)
+        self.changes = []
+        self.report_points= []
+        self.change_count = 1
+        self.freq = freq
+        self.window_size = 5
+        
+    def increment_count(self):
+        '''
+        Used each time a cluster assignment changes to record this fact
+        '''        
+        self.change_count += 1
+        
+    def record_changes(self,step_number):
+        '''
+        Used periodically to record changes to cluster assignment
+        '''
+        self.report_points.append(step_number)
+        self.changes.append(self.change_count/self.freq)
+        self.change_count = 0   
+    
+    def plot(self,ax=None):
+        '''
+        Plot cluster formation and progress towards convergence
+        '''
+        xs,ys = get_moving_average(self.report_points,self.changes,window_size=self.window_size)
+        ax1 = ax.twinx()
+        ax1.plot(self.report_points,self.changes,label='Raw rate of change',c='xkcd:blue')
+        ax1.plot(xs,ys,label=f'Average, window={self.window_size}',c='xkcd:red')
+        ax1.set_ylabel('Rate of Change')
+        ax1.set_ylim(0,1)
+        ax1.legend(title='Allocations to clusters',loc='lower center')
+        super().plot(ax)
+        
 def parse_args():
     parser = ArgumentParser(description=__doc__)
     plotfile = Path(__file__).stem
@@ -198,15 +242,6 @@ def parse_args():
     parser.add_argument('--sigma', default=sigma, type=float, help=f'Standard deviation [{sigma}]')
     return parser.parse_args()
 
-def plot_changes(report_points,changes,ax=None):
-    '''
-    Plot progress towards convergence
-    '''
-    ax.plot(report_points,changes)
-    ax.set_xlabel('Step')
-    ax.set_ylabel('Rate of Change')
-    ax.set_title('Changes to allocation to chusters')
-    
 def main():
     rc('font', **{'family': 'serif',
                   'serif': ['Palatino'],
@@ -221,23 +256,17 @@ def main():
         data = np.load(input_file)
         z = data['z']
         n, d = z.shape
-        print(f'Loaded {n} Points, dimension={d} from {input_file}')
+        print(f'Loaded {n:,} Points, dimension={d} from {input_file}')
         clusterer = Clusterer(z, n, d, rng=rng, alpha=args.alpha,sigma=args.sigma)
-        tracker = StepTracker(args.N,clusterer.clusters)
+        tracker = ClusteringStepTracker(args.N,clusterer.clusters,args.freq)
         clusterer.start()
-        change_count = 1
         tracker.step(0)
-        changes = []
-        report_points= []
         for i in range(1, args.N):
-            if clusterer.step():
-                change_count += 1
+            if clusterer.step(): tracker.increment_count()
             tracker.step(i)
             if i % args.freq == 0:
-                print (f'Step {i} of {args.N},changes = {change_count}, {change_count/args.freq}')
-                report_points.append(i)
-                changes.append(change_count/args.freq)
-                change_count = 0
+                print (f'Step {i:,} of {args.N:,}: changes = {tracker.change_count}')
+                tracker.record_changes(i)
 
         fig = figure(figsize=(12, 12))
         fig.suptitle(
@@ -248,8 +277,6 @@ def main():
         tracker.plot(ax=fig.add_subplot(2, 2, 2))
         plot_generated(z, clusterer.get_clusters(), 
                        dimensionality=d, ax=fig.add_subplot(2, 2, 3),title='Clustered Data')
-       
-        plot_changes(report_points,changes,ax=fig.add_subplot(2, 2, 4))
  
         fig.tight_layout(pad=3, h_pad=4)
         fig.savefig((Path(args.figs) / args.plotfile).with_suffix('.png'))        

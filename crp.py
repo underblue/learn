@@ -144,13 +144,14 @@ class StepTracker:
         self.steps = np.zeros((N))
         self.colours = []
         self.tables = tables
+ 
         
     def step(self,i):
         '''
         Used each step to record number of clusters
         '''
         self.steps[i] = len(self.tables)
-        self.colours.append(self.tables[-1].colour)
+        self.colours.append(self.tables[-1].colour)  
         
     def plot(self,ax=None):
         '''
@@ -180,7 +181,7 @@ def parse_args():
     parser.add_argument('--N', type=int, default=N, help=f'Number of samples [{N}]')
     parser.add_argument('--dimensionality', '-d', type=int, default=dimensionality,
                         help=f'Dimensionality of data[{dimensionality}]')
-    parser.add_argument('--alpha', default=alpha, type=float, help=f'Controls probabilty of creating a new cluster [{alpha}]')
+    parser.add_argument('--alpha', default=alpha, type=float, help=f'Controls probability of creating a new cluster [{alpha}]')
     parser.add_argument('--mu', default=None, type=float, nargs='+',
                         help='Mean. New clusters are allocated relative to this location [origin]')
     parser.add_argument('--sigma0', default=sigma0, type=float, help=f'Inter-cluster standard deviation [{sigma0}]')
