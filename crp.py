@@ -280,7 +280,7 @@ def main():
     np.savez(output_file,
              z=z,
              centroids=[table.mu for table in tables],
-             mu=args.mu,
+             mu=Table.mu0,
              sigma0=args.sigma0,
              sigma1=args.sigma1,
              alpha=args.alpha)
