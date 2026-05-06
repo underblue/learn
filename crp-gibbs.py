@@ -253,6 +253,7 @@ def parse_args():
     freq = 100
     logfiles = './logfiles'
     sigma = 0.5
+    m = 12
     
     parser.add_argument('input', help='Data file')
     parser.add_argument('--logfiles', default=logfiles, help='Location of log files [{logfiles}]')
@@ -265,8 +266,18 @@ def parse_args():
     parser.add_argument('--alpha', default=alpha, type=float, help=f'Controls probability of creating a new cluster [{alpha}]')
     parser.add_argument('--plotfile', default=plotfile, help=f'Name of plotfile [{plotfile}]')
     parser.add_argument('--sigma', default=sigma, type=float, help=f'Standard deviation [{sigma}]')
+    parser.add_argument('--m', type=int, default=m, help=f'Number of centroids to display [{m}]')
     return parser.parse_args()
 
+def plot_centroids(clusterer,m=6,generator=None,ax=None):
+    cluster_lengths = [len(cluster) for cluster in clusterer.get_clusters()]
+    indices = np.argsort(cluster_lengths)[::-1]
+    centroids = np.array([clusterer.get_clusters()[indices[i]].get_centroid() for i in range(m)])
+    sizes = np.array([len(clusterer.get_clusters()[indices[i]]) for i in range(m)])
+    ax.scatter(centroids[:,0],centroids[:,1],s=sizes,label=f'Centroids of largest {m} clusters')   
+    ax.scatter(generator[:,0],generator[:,1],marker='X',label='Centroids from data generation')
+    ax.legend()
+    
 def main():
     rc('font', **{'family': 'serif',
                   'serif': ['Palatino'],
@@ -303,6 +314,8 @@ def main():
         plot_generated(z, clusterer.get_clusters(), 
                        dimensionality=dataset.d, ax=fig.add_subplot(2, 2, 3),title='Clustered Data')
  
+        plot_centroids(clusterer,m=args.m,generator=dataset.centroids,ax=fig.add_subplot(2, 2, 4))
+         
         fig.tight_layout(pad=3, h_pad=4)
         fig.savefig((Path(args.figs) / args.plotfile).with_suffix('.png'))        
 
