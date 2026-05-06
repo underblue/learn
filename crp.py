@@ -158,7 +158,10 @@ class StepTracker:
         Show evolution of clusters by displaying the points where new clusters emerge
         '''
         ax.scatter(range(len(self.steps)), self.steps, c=self.colours, s=5)
-        ax.set_xlabel('Number of points')
+        ax.set_xlabel('Number of iterations')
+        xticks = np.linspace(0,len(self.steps),num=8,dtype=int)
+        xlabels = [f'{x:,}' for x in xticks]
+        ax.set_xticks(xticks, labels=xlabels)        
         ax.set_ylabel('Number of Clusters')
         ax.set_title('Formation of new Clusters')  
         
