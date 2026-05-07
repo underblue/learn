@@ -265,32 +265,25 @@ def parse_args():
     parser.add_argument('--alpha', default=alpha, type=float, help=f'Controls probability of creating a new cluster [{alpha}]')
     parser.add_argument('--plotfile', default=plotfile, help=f'Name of plotfile [{plotfile}]')
     parser.add_argument('--sigma', default=sigma, type=float, help=f'Standard deviation [{sigma}]')
-    parser.add_argument('--m', type=int, default=None, help=f'Number of centroids to display')
     return parser.parse_args()
 
-def plot_centroids(clusterer,m=None,originals=None,ax=None,xlim=None,ylim=None):
+def plot_centroids(clusterer,originals=None,ax=None,xlim=None,ylim=None):
     '''
-    Plot centroids so we can compare with centroids read from crp.py
+    Plot centroids so we can compare with those read from crp.py
     
     Parameters:
-        m           Number of clusters to display
         originals   List of centroids that were used to generate data
         ax          Axis for plotting
         xlim        Used to scale to match plotting data
         ylim        Used to scale to match plotting data
     '''
-    cluster_lengths = [len(cluster) for cluster in clusterer.get_clusters() if len(cluster) > 0] # Issue #141
-    indices = np.argsort(cluster_lengths)[::-1]
+    # Find non-empty clusters -- Issue #141
+    clusters_non_empty = [cluster for cluster in clusterer.get_clusters() if len(cluster) > 0]
+    cluster_lengths = [len(cluster) for cluster in clusters_non_empty]
     
-    if m == None:
-        m = len(indices)
-        label=f'Centroids for all clusters'
-    else:
-        label=f'Centroids of largest {m} clusters'
-        
-    centroids = np.array([clusterer.get_clusters()[indices[i]].get_centroid() for i in range(m)])
-    sizes = np.array([len(clusterer.get_clusters()[indices[i]]) for i in range(m)])
-    ax.scatter(centroids[:,0],centroids[:,1],marker='+',label=label,s=sizes+25)   
+    centroids = np.array([cluster.get_centroid() for cluster in clusters_non_empty])
+    sizes = np.array([len(cluster) for cluster in clusters_non_empty])
+    ax.scatter(centroids[:,0],centroids[:,1],marker='+',label=f'Centroids ffrom clustering',s=sizes)   
     ax.scatter(originals[:,0],originals[:,1],marker='x',label='Centroids from data generation')
     ax.legend()
     ax.set_title('Comparison of centroids from original clusters with generated')
@@ -339,7 +332,7 @@ def main():
                        dimensionality=dataset.d, ax=ax3,
                        title='Clustered Data')
  
-        plot_centroids(clusterer,m=args.m,
+        plot_centroids(clusterer,
                        originals=dataset.centroids,
                        ax=fig.add_subplot(2, 2, 4), 
                        xlim=ax3.get_xlim(),
