@@ -220,7 +220,7 @@ def plot_cluster_sizes(tables, ax=None,show_legend=True):
     if show_legend:
         ax.legend(title='Clusters', ncols=int(np.sqrt(len(tables))))
 
-def plot_generated(z, tables, dimensionality=2, title='Generated data', ax=None):
+def plot_generated(z, tables, dimensionality=2, title='Generated data',ax=None):
     '''
     Plot the actual data points within their clusters
     '''
