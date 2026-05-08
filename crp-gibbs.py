@@ -30,17 +30,17 @@ from crp import Cluster, Process, plot_generated, StepTracker, plot_cluster_size
 
 class Dataset:
     '''
-    This class encapsulates the inut data
+    This class encapsulates the input data
     
     Attributes:
-        z
-        centroids
-        mu
-        sigma0
-        sigma1
-        alpha
-        n
-        d
+        z           The data points
+        centroids   Centroids for all clusters
+        mu          Mean used to generate centroids
+        sigma0      Standard deviation used to generate centroids
+        sigma1      Standard deviation used to generate data points
+        alpha       Used to determine whether to create a new cluster
+        n           Number of data points
+        d           Dimensionality
     '''
     def __init__(self,data,input):
         input_file = (Path(data) / input).with_suffix('.npz')
@@ -207,11 +207,19 @@ class Clusterer(Process):
 class ClusteringStepTracker(StepTracker):
     '''
     This class is used to record and plot progress towards convergence
+    
+    Attributes:
+        changes        Frequency with which cluster assignments are changing
+        report_points  Steps numbers when samples were taken
+        change_count   Number of times an assigment has changed during latest step
+        freq           Sampling frequency
+        window_size    User to plot running average of rate of change
     '''
+    
     def __init__(self,N,tables,freq):
         super().__init__(N,tables)
         self.changes = []
-        self.report_points= []
+        self.report_points = []
         self.change_count = 1
         self.freq = freq
         self.window_size = 5

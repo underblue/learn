@@ -68,6 +68,10 @@ class Table(Cluster):
     '''
     This class represents a Table/Cluster, with a positive number of points.
     It serves to generate data points
+    
+    Attributes:
+        mu
+        sigma
     '''
     mu0 = 0
     sigma0 = 1
