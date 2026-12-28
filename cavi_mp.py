@@ -182,7 +182,7 @@ def main():
     path_name = Path(args.path) / args.name
 
     splitter = Splitter(rng=rng, test_size=args.test)
-    x_train, x_test = splitter.split(model.load(path_name.with_suffix('.npz')))
+    x_train, x_test = splitter.split(model.load(path_name.with_suffix('.npz'), keepdims=True))
     run_processes(args, x_train, x_test, rng=rng, prefix=prefix)
 
     index_best, Solutions = create_solutions(temp_path, prefix, args.M)
