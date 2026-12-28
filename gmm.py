@@ -72,12 +72,14 @@ class GaussionMixtureModel:
         '''
         np.savez(path_name,data=self.create_data(),mu=self.mu,sigma=self.sigma,choice=self.choice)
 
-    def load(self,path_name):
+    def load(self, path_name, *, keepdims=False):
         '''
         Load data and its sufficient statistics
 
         Parameters:
             path_name   Full path name of file
+            keepdims    Keep one column per feature, even for 1D samples.
+                        By default, 1D samples are returned as a vector.
         '''
         with open(path_name, 'rb') as f:
             npzfile = np.load(f)
@@ -85,8 +87,10 @@ class GaussionMixtureModel:
             self.sigma = npzfile['sigma']
             self.choice = npzfile['choice']
             x = npzfile['data']
+            if x.ndim == 1:
+                x = x[:, np.newaxis]
             _,d = x.shape
-            return x if d > 1 else np.ravel(x)
+            return x if keepdims or d > 1 else np.ravel(x)
 
 
 def get_name(args):
