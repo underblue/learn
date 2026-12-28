@@ -142,7 +142,7 @@ def main():
     path_name = Path(args.path) / args.name
 
     splitter = Splitter(rng=rng, test_size=args.test)
-    x_train, x_test = splitter.split(model.load(path_name.with_suffix('.npz')))
+    x_train, x_test = splitter.split(model.load(path_name.with_suffix('.npz'), keepdims=True))
     
     explorer = Explorer(x_train, x_test, 
                         args.K, args.N, args.BURN_IN, args.atol,prefix=args.prefix)
