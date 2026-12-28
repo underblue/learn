@@ -322,7 +322,7 @@ if __name__ == '__main__':
     ELBO_colours = generate_xkcd_colours()
     model = GaussionMixtureModel()
     path_name = Path(args.path) / args.name
-    x = model.load(path_name.with_suffix('.npz'))
+    x = model.load(path_name.with_suffix('.npz'), keepdims=True)
     splitter = Splitter(rng=rng,test_size=args.test)
     x_train,x_test = splitter.split(x)
     
